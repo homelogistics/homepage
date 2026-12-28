@@ -1,92 +1,40 @@
-document.addEventListener("DOMContentLoaded", function() {
-    // 1. 개인정보처리방침 데이터 가져오기
-    fetch('privacy.html')
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('privacy.html 응답 실패: ' + response.status);
-            }
-            return response.text();
-        })
-        .then(data => {
-            const target = document.getElementById('board-privacy');
-            if(target) target.innerHTML = data;
-        })
-        .catch(err => {
-            console.error("개인정보처리방침 로드 실패:", err);
-            const target = document.getElementById('board-privacy');
-            if (target) {
-                target.innerHTML = '<div class="section-title">개인정보처리방침</div><div class="intro-box">페이지를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.</div>';
-            }
-        });
-
-    // 2. 페이지 시작 시 메인 홈 보여주기
-    initSection('main-home');
-});
-
-// 글 보기 화면 전환 전, 돌아갈 목록 위치를 저장해두는 변수
+'use strict';
 let lastBoardSection = 'main-home';
-
-// 섹션 전환 함수 (메뉴 클릭 시 호출)
-function showSection(sectionId) {
-    history.pushState({ sectionId: sectionId }, '', '');
-    initSection(sectionId);
-}
-
-// 화면 전환 및 배너 변경 핵심 로직
-function initSection(sectionId) {
-    // 모든 섹션 숨기기
-    const sections = document.querySelectorAll('.content-section');
-    sections.forEach(sec => sec.classList.remove('active'));
-
-    // 타겟 섹션 보이기
-    const target = document.getElementById(sectionId);
-    if (target) target.classList.add('active');
-
-    // 배너 텍스트 업데이트
-    const heroTitle = document.getElementById('hero-title');
-    const heroDesc = document.getElementById('hero-desc');
-    
-    if (heroTitle) {
-        if (sectionId === 'main-home') {
-            heroTitle.innerHTML = '<img src="logo-white.svg" alt="홈앤로지스틱스" class="hero-logo" />';
-        } else if (sectionId.startsWith('intro-')) {
-            heroTitle.innerHTML = '<span class="highlight">C</span>OMPANY';
-        } else if (sectionId === 'business-zone') {
-            heroTitle.innerHTML = '<span class="highlight">B</span>USINESS';
-        } else if (sectionId.startsWith('board-')) {
-            heroTitle.innerHTML = '<span class="highlight">C</span>OMMUNITY';
-        } else {
-            heroTitle.innerHTML = '<img src="logo-white.svg" alt="홈앤로지스틱스" class="hero-logo" />';
-        }
+const validSections = new Set(['main-home','intro-summary','intro-map','business-zone','board-notice','board-general','board-announcement','board-view','board-privacy']);
+function initSection(sectionId, scroll = true) {
+  const id = validSections.has(sectionId) ? sectionId : 'main-home';
+  document.querySelectorAll('.content-section').forEach(el => el.classList.toggle('active', el.id === id));
+  const title = document.getElementById('hero-title');
+  if (title) {
+    if (id === 'main-home') title.innerHTML = '<img src="logo-white.svg" alt="홈앤로지스틱스" class="hero-logo">';
+    else {
+      const word = id.startsWith('intro-') ? 'COMPANY' : id === 'business-zone' ? 'BUSINESS' : 'COMMUNITY';
+      title.replaceChildren();
+      const first = document.createElement('span'); first.className = 'highlight'; first.textContent = word[0];
+      title.append(first, document.createTextNode(word.slice(1)));
     }
-    
-    // 스크롤 이동
-    if (sectionId !== 'main-home') window.scrollTo({ top: 380, behavior: 'smooth' });
-    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  document.getElementById('site-nav')?.classList.remove('open');
+  document.querySelector('.menu-toggle')?.setAttribute('aria-expanded','false');
+  document.querySelectorAll('.nav-item.open').forEach(el => { el.classList.remove('open'); el.querySelector('.nav-trigger')?.setAttribute('aria-expanded','false'); });
+  if (scroll) window.scrollTo({top: id === 'main-home' ? 0 : Math.max(0, document.querySelector('.hero').offsetHeight - 60),behavior:'smooth'});
 }
-
-// 게시글 상세보기 (게시판 목록 / 메인 미니리스트에서 호출)
-function viewPost(type, title, date, content) {
-    // 현재 어떤 게시판에서 글을 눌렀는지 기억해둔다 (목록으로 버튼에서 사용)
-    const current = document.querySelector('.content-section.active');
-    if (current && current.id !== 'board-view') {
-        lastBoardSection = current.id;
-    }
-
-    const viewType = document.getElementById('view-type');
-    const viewTitle = document.getElementById('view-title');
-    const viewDate = document.getElementById('view-date');
-    const viewContent = document.getElementById('view-content');
-
-    if (viewType) viewType.textContent = type;
-    if (viewTitle) viewTitle.textContent = title;
-    if (viewDate) viewDate.textContent = date;
-    if (viewContent) viewContent.textContent = content;
-
-    showSection('board-view');
+function showSection(sectionId) { const id = validSections.has(sectionId) ? sectionId : 'main-home'; history.pushState({sectionId:id},'',`#${id}`); initSection(id); }
+function viewPost(type,title,date,content) {
+  const current = document.querySelector('.content-section.active');
+  if(current && current.id !== 'board-view') lastBoardSection = current.id;
+  for(const [id,value] of Object.entries({'view-type':type,'view-title':title,'view-date':date,'view-content':content})) document.getElementById(id).textContent = value;
+  showSection('board-view');
 }
-
-// 게시글 상세보기에서 "목록으로" 버튼 클릭 시 호출
-function goBackBoard() {
-    showSection(lastBoardSection || 'main-home');
-}
+function goBackBoard(){showSection(lastBoardSection);}
+window.showSection=showSection; window.viewPost=viewPost; window.goBackBoard=goBackBoard;
+document.addEventListener('DOMContentLoaded',()=>{
+  document.querySelectorAll('[data-section]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();showSection(link.dataset.section);}));
+  const toggle=document.querySelector('.menu-toggle'),nav=document.getElementById('site-nav');
+  toggle?.addEventListener('click',()=>{const opened=nav.classList.toggle('open');toggle.setAttribute('aria-expanded',String(opened));});
+  document.querySelectorAll('.nav-trigger').forEach(button=>button.addEventListener('click',()=>{const parent=button.closest('.nav-item');const open=parent.classList.toggle('open');button.setAttribute('aria-expanded',String(open));}));
+  document.getElementById('back-board')?.addEventListener('click',goBackBoard);
+  window.addEventListener('popstate',()=>initSection(location.hash.slice(1)||'main-home'));
+  initSection(location.hash.slice(1)||'main-home',false);
+  fetch('privacy.html').then(response=>{if(!response.ok)throw new Error('privacy.html HTTP '+response.status);return response.text();}).then(html=>{document.getElementById('board-privacy').innerHTML=html;}).catch(()=>{document.getElementById('board-privacy').innerHTML='<h2 class="section-title">개인정보처리방침</h2><p>페이지를 불러오지 못했습니다. 다시 시도해주세요.</p>';});
+});
